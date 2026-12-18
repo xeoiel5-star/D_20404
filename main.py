@@ -40,15 +40,29 @@ FEATURE_LABELS = {
 }
 
 # 2. 데이터 로드 및 모델 학습 (캐싱으로 빠른 재실행)
+from sklearn.datasets import load_breast_cancer
+
 @st.cache_resource
 def load_and_train():
-    df = pd.read_csv('breast_cancer.csv')
+    data = load_breast_cancer(as_frame=True)
+    df = data.frame.copy()
+    df['target_name'] = df['target'].map({0: 'malignant', 1: 'benign'})
+
     X = df[SELECTED_FEATURES]
     y = (df['target'] == 0).astype(int)  # 1 = 악성(malignant), 0 = 양성(benign)
 
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.3, stratify=y, random_state=42
     )
+
+    pipeline = Pipeline([
+        ('scaler', StandardScaler()),
+        ('clf', LogisticRegression(max_iter=5000, random_state=42))
+    ])
+    pipeline.fit(X_train, y_train)
+
+    y_prob = pipeline.predict_proba(X_test)[:, 1]
+    return df, X_train, X_test, y_train, y_test, pipeline, y_prob
 
     pipeline = Pipeline([
         ('scaler', StandardScaler()),
